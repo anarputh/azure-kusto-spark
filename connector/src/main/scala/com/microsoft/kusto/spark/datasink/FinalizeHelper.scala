@@ -116,13 +116,23 @@ object FinalizeHelper {
                   "extentsDrop",
                   writeOptions.requestId)
               }
-              client.moveExtents(
-                coordinates.database,
-                tmpTableName,
-                coordinates.table.get,
-                crp,
-                writeOptions,
-                sinkStartTime)
+              if (writeOptions.isOverwrite) {
+                client.replaceExtents(
+                  coordinates.database,
+                  tmpTableName,
+                  coordinates.table.get,
+                  crp,
+                  writeOptions,
+                  sinkStartTime)
+              } else {
+                client.moveExtents(
+                  coordinates.database,
+                  tmpTableName,
+                  coordinates.table.get,
+                  crp,
+                  writeOptions,
+                  sinkStartTime)
+              }
             }
             // Move data to real table
             // Protect tmp table from merge/rebuild and move data to the table requested by customer. This operation is atomic.

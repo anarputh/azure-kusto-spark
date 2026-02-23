@@ -266,4 +266,51 @@ class KustoDataSourceUtilsTest extends AnyFlatSpec with MockFactory {
         exception.getMessage == "addSourceLocationTransform can only be used with GenerateDynamicCsvMapping schema adjustment mode.")
     }
   }
+
+  private val baseOverwriteConf: Map[String, String] = Map(
+    KUSTO_DATABASE -> "DB",
+    KUSTO_TABLE -> "Table",
+    KUSTO_CLUSTER -> "https://test-cluster.southeastasia.kusto.windows.net",
+    KustoSourceOptions.KUSTO_AAD_APP_ID -> "AppId",
+    KustoSourceOptions.KUSTO_AAD_APP_SECRET -> "AppKey",
+    KustoSourceOptions.KUSTO_AAD_AUTHORITY_ID -> "Tenant")
+
+  "WriteParameters" should "accept SaveMode.Overwrite and set isOverwrite flag" in {
+    import org.apache.spark.sql.SaveMode
+    val result = KustoDataSourceUtils.parseSinkParameters(baseOverwriteConf, SaveMode.Overwrite)
+    assert(result.writeOptions.isOverwrite)
+    assert(result.writeOptions.writeMode.toString == "Transactional")
+    assert(
+      result.writeOptions.tableCreateOptions.toString == "FailIfNotExist")
+  }
+
+  "WriteParameters" should "force Transactional mode when Overwrite is used even if user specifies Queued" in {
+    import org.apache.spark.sql.SaveMode
+    val conf = baseOverwriteConf + (KustoSinkOptions.KUSTO_WRITE_MODE -> "Queued")
+    val result = KustoDataSourceUtils.parseSinkParameters(conf, SaveMode.Overwrite)
+    assert(result.writeOptions.isOverwrite)
+    assert(result.writeOptions.writeMode.toString == "Transactional")
+  }
+
+  "WriteParameters" should "reject tempTableName with SaveMode.Overwrite" in {
+    import org.apache.spark.sql.SaveMode
+    val conf = baseOverwriteConf + (KustoSinkOptions.KUSTO_TEMP_TABLE_NAME -> "myTempTable")
+    val exception = intercept[InvalidParameterException](
+      KustoDataSourceUtils.parseSinkParameters(conf, SaveMode.Overwrite))
+    assert(exception.getMessage.contains("SaveMode.Overwrite"))
+  }
+
+  "WriteParameters" should "reject unsupported SaveMode" in {
+    import org.apache.spark.sql.SaveMode
+    val exception = intercept[InvalidParameterException](
+      KustoDataSourceUtils.parseSinkParameters(baseOverwriteConf, SaveMode.Ignore))
+    assert(exception.getMessage.contains("Append"))
+    assert(exception.getMessage.contains("Overwrite"))
+  }
+
+  "WriteParameters" should "set isOverwrite to false for Append mode" in {
+    import org.apache.spark.sql.SaveMode
+    val result = KustoDataSourceUtils.parseSinkParameters(baseOverwriteConf, SaveMode.Append)
+    assert(!result.writeOptions.isOverwrite)
+  }
 }

@@ -84,4 +84,21 @@ class CslCommandsGeneratorTest extends AnyFlatSpec {
       assert(commandResult == expectedResult)
     }
   }
+
+  "TestGenerateReplaceExtentsCommand" should "generate a valid replace extents command" in {
+    val timerange = Array[java.time.Instant](
+      java.time.Instant.parse("2024-01-01T00:00:00Z"),
+      java.time.Instant.parse("2024-01-02T00:00:00Z"))
+    val result = CslCommandsGenerator.generateTableReplaceExtentsAsyncCommand(
+      "tempTable",
+      "destTable",
+      timerange)
+    assert(result.contains(".replace async extents in table destTable"))
+    // First subquery: extents to drop from destination
+    assert(result.contains(".show table destTable extents"))
+    // Second subquery: extents to move from source (temp) table
+    assert(result.contains(".show table tempTable extents"))
+    assert(result.contains("2024-01-01T00:00:00Z"))
+    assert(result.contains("2024-01-02T00:00:00Z"))
+  }
 }

@@ -285,6 +285,27 @@ class ExtendedKustoClient(
     }
   }
 
+  def replaceExtents(
+      database: String,
+      tmpTableName: String,
+      targetTable: String,
+      crp: ClientRequestProperties,
+      writeOptions: WriteOptions,
+      sinkStartTime: Instant): Unit = {
+    val timeRange = Array[Instant](sinkStartTime, Instant.now())
+    val operationResult = retryAsyncOp(
+      database,
+      generateTableReplaceExtentsAsyncCommand(tmpTableName, targetTable, timeRange),
+      crp,
+      writeOptions.timeout,
+      s"replace extents in destination table '$targetTable'",
+      "extentsReplace",
+      writeOptions.requestId)
+    KDSU.logInfo(
+      className,
+      s"Replace extents completed for table '$targetTable', operation result: $operationResult")
+  }
+
   def moveExtents(
       database: String,
       tmpTableName: String,

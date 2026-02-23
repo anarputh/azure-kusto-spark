@@ -437,10 +437,12 @@ object KustoDataSourceUtils {
   def parseSinkParameters(
       parameters: Map[String, String],
       mode: SaveMode = SaveMode.Append): SinkParameters = {
-    if (mode != SaveMode.Append) {
+    if (mode != SaveMode.Append && mode != SaveMode.Overwrite) {
       throw new InvalidParameterException(
-        s"Kusto data source supports only 'Append' mode, '$mode' directive is invalid. Please use df.write.mode(SaveMode.Append)..")
+        s"Kusto data source supports only 'Append' and 'Overwrite' modes, '$mode' directive is invalid.")
     }
+
+    val isOverwrite = mode == SaveMode.Overwrite
 
     // TODO get defaults from KustoWriter()
     // Parse WriteOptions
@@ -478,6 +480,15 @@ object KustoDataSourceUtils {
         case None => DefaultMaxStreamingBytesUncompressed
       }
     val userTempTableName = parameters.get(KustoSinkOptions.KUSTO_TEMP_TABLE_NAME)
+    if (isOverwrite) {
+      // Overwrite requires transactional mode for atomic replace and table must already exist
+      writeMode = WriteMode.Transactional
+      tableCreation = SinkTableCreationMode.FailIfNotExist
+      if (userTempTableName.isDefined) {
+        throw new InvalidParameterException(
+          "tempTableName cannot be used with SaveMode.Overwrite. The connector manages the temp table lifecycle for atomic replace.")
+      }
+    }
     if (userTempTableName.isDefined && (tableCreation == SinkTableCreationMode.CreateIfNotExist || writeMode != WriteMode.Transactional)) {
       throw new InvalidParameterException(
         "tempTableName can only be used with FailIfNotExists table create mode and Transactional write mode.")
@@ -574,6 +585,7 @@ object KustoDataSourceUtils {
       userTempTableName,
       streamIngestMaxSize,
       maybeIngestionStorageParameters,
+      isOverwrite,
       kustoCustomDebugOptions)
 
     if (sourceParameters.kustoCoordinates.table.isEmpty) {
@@ -592,7 +604,7 @@ object KustoDataSourceUtils {
         s"'pollingOnDriver': ${writeOptions.pollingOnDriver}," +
         s"'maxRetriesOnMoveExtents':$maxRetriesOnMoveExtents, 'minimalExtentsCountForSplitMergePerNode':" +
         s"$minimalExtentsCountForSplitMergePerNode, " +
-        s"'adjustSchema': $adjustSchema, 'autoCleanupTime': $autoCleanupTime${if (writeOptions.userTempTableName.isDefined)
+        s"'adjustSchema': $adjustSchema, 'autoCleanupTime': $autoCleanupTime, 'isOverwrite': $isOverwrite${if (writeOptions.userTempTableName.isDefined)
             s", userTempTableName: ${userTempTableName.get}"
           else ""}, disableFlushImmediately: $disableFlushImmediately${if (ensureNoDupBlobs) "ensureNoDupBlobs: true"
           else ""}")

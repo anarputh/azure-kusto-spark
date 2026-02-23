@@ -123,4 +123,5 @@ final case class WriteOptions(
     userTempTableName: Option[String] = None,
     streamIngestUncompressedMaxSize: Int = KustoConstants.DefaultMaxStreamingBytesUncompressed,
     maybeIngestionBlobStorage: Option[Array[IngestionStorageParameters]] = None,
+    isOverwrite: Boolean = false,
     kustoCustomDebugWriteOptions: KustoCustomDebugWriteOptions)

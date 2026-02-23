@@ -34,6 +34,28 @@ Dataframe schema is translated into kusto schema as explained in [DataTypes](Spa
       .mode(SaveMode.Append)
       .save()
  ```
+
+### Supported Save Modes
+
+* **`SaveMode.Append`** (default) — New data is appended to the existing data in the Kusto table.
+* **`SaveMode.Overwrite`** — All existing data in the Kusto table is atomically replaced with the new data.
+  Overwrite uses Kusto's `.replace extents` command under the hood, which is a transactional metadata operation.
+  This guarantees that:
+  - The table is **never in an inconsistent state** — readers see either the old data or the new data, never a mix.
+  - If the operation **fails**, the original data is **preserved** (no data loss).
+  - The target table **must already exist** (`FailIfNotExist` is enforced).
+  - The write mode is automatically set to `Transactional` for atomic guarantees.
+
+  ```scala
+  // Example: Overwrite all data in the Kusto table
+  df.write
+    .format("com.microsoft.kusto.spark.datasource")
+    .option("kustoCluster", "https://mycluster.kusto.windows.net")
+    .option("kustoDatabase", "mydb")
+    .option("kustoTable", "mytable")
+    .mode(SaveMode.Overwrite)
+    .save()
+  ```
 ### Logging
 Main logs are found on driver log4j logs. Workers data serialization logs and ingest queuing is found on workers stderr.
 To set driver logs verbosity use com.microsoft.kusto.spark.utils.KustoDataSourceUtils.setLoggingLevel("debug")

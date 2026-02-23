@@ -278,6 +278,18 @@ private[kusto] object CslCommandsGenerator {
         tableName)} ingestion ${kind.toLowerCase} mapping "$name" @"$mappingAsJson""""
   }
 
+  def generateTableReplaceExtentsAsyncCommand(
+      sourceTableName: String,
+      destinationTableName: String,
+      timerange: Array[Instant]): String = {
+    // First query: extents to DROP from the destination table (all existing data)
+    // Second query: extents to MOVE from the source/temp table to the destination
+    s""".replace async extents in table $destinationTableName <|
+       {.show table $destinationTableName extents},
+       {.show table $sourceTableName extents where(MinCreatedOn >= datetime(${timerange(0)}) and MaxCreatedOn <= datetime(${timerange(1)}))}
+       """
+  }
+
   def generateExtentTagsDropByPrefixCommand(tableName: String, prefix: String): String = {
     s""".drop async table $tableName extent tags <|
          .show table $tableName extents
